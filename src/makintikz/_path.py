@@ -361,44 +361,12 @@ def draw_pathcollection(data: TikzData, obj: PathCollection) -> list[str]:
     plot_cmd = "\\addplot3" if coords.is_3d else "\\addplot"
     content: list[str] = []
 
-    for path in obj.get_paths():
-        _draw_pathcollection_draw_contour(path, data, path_collection_data)
-        _draw_pathcollection_scatter_sizes(data, path_collection_data)
-
-        # remove duplicates
-        draw_options = sorted(set(path_collection_data.draw_options))
-
-        max_row_length = 80
-        len_row = sum(len(item) for item in draw_options)
-        j0, j1, j2 = ("", ", ", "") if len_row < max_row_length else ("\n  ", ",\n  ", "\n")
-        do = f" [{j0}{{}}{j2}]".format(j1.join(draw_options)) if draw_options else ""
-        content.append(f"{plot_cmd}{do}\n")
-
-        if data.externals_search_path is not None:
-            esp = data.externals_search_path
-            path_collection_data.table_options.append(f"search path={{{esp}}}")
-
-        if len(path_collection_data.table_options) > 0:
-            table_options_str = ", ".join(path_collection_data.table_options)
-            content.append(f"table [{table_options_str}]{{")
-        else:
-            content.append("table{")
-
-        plot_table = []
-        plot_table.append("  ".join(path_collection_data.labels) + "\n")
-        plot_table.extend(" ".join(row) + "\n" for row in path_collection_data.dd_strings)
-
-        if data.externalize_tables:
-            filepath, rel_filepath = _files.new_filepath(data, "table", ".dat")
-            with filepath.open("w") as f:
-                # No encoding handling required: plot_table is only ASCII
-                f.write("".join(plot_table))
-            content.append(str(rel_filepath))
-        else:
-            content.append("%\n")
-            content.extend(plot_table)
-
-        content.append("};\n")
+    paths = obj.get_paths()
+    if path_collection_data.is_contour:
+        for path in paths:
+            content.extend(_emit_pathcollection_plot(data, path, path_collection_data, plot_cmd))
+    elif paths:
+        content.extend(_emit_pathcollection_plot(data, paths[0], path_collection_data, plot_cmd))
 
     if path_collection_data.legend_text is not None:
         content.append(
@@ -406,6 +374,53 @@ def draw_pathcollection(data: TikzData, obj: PathCollection) -> list[str]:
         )
 
     return content
+
+
+def _emit_pathcollection_plot(
+    data: TikzData,
+    path: Path,
+    pcd: PathCollectionData,
+    plot_cmd: str,
+) -> list[str]:
+    """Emit a single \\addplot + table block for a PathCollection path."""
+    _draw_pathcollection_draw_contour(path, data, pcd)
+    _draw_pathcollection_scatter_sizes(data, pcd)
+
+    # remove duplicates
+    draw_options = sorted(set(pcd.draw_options))
+
+    max_row_length = 80
+    len_row = sum(len(item) for item in draw_options)
+    j0, j1, j2 = ("", ", ", "") if len_row < max_row_length else ("\n  ", ",\n  ", "\n")
+    do = f" [{j0}{{}}{j2}]".format(j1.join(draw_options)) if draw_options else ""
+    plot_lines: list[str] = [f"{plot_cmd}{do}\n"]
+
+    if data.externals_search_path is not None:
+        esp = data.externals_search_path
+        pcd.table_options.append(f"search path={{{esp}}}")
+
+    if len(pcd.table_options) > 0:
+        table_options_str = ", ".join(pcd.table_options)
+        plot_lines.append(f"table [{table_options_str}]{{")
+    else:
+        plot_lines.append("table{")
+
+    plot_table = []
+    plot_table.append("  ".join(pcd.labels) + "\n")
+    plot_table.extend(" ".join(row) + "\n" for row in pcd.dd_strings)
+
+    if data.externalize_tables:
+        filepath, rel_filepath = _files.new_filepath(data, "table", ".dat")
+        with filepath.open("w") as f:
+            # No encoding handling required: plot_table is only ASCII
+            f.write("".join(plot_table))
+        plot_lines.append(str(rel_filepath))
+    else:
+        plot_lines.append("%\n")
+        plot_lines.extend(plot_table)
+
+    plot_lines.append("};\n")
+    return plot_lines
 
 
 def _draw_pathcollection_scatter_colormap(data: TikzData, pcd: PathCollectionData) -> None:
