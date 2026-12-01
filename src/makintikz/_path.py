@@ -382,7 +382,7 @@ def _emit_pathcollection_plot(
     pcd: PathCollectionData,
     plot_cmd: str,
 ) -> list[str]:
-    """Emit a single \\addplot + table block for a PathCollection path."""
+    r"""Emit a single \\addplot + table block for a PathCollection path."""
     _draw_pathcollection_draw_contour(path, data, pcd)
     _draw_pathcollection_scatter_sizes(data, pcd)
 
